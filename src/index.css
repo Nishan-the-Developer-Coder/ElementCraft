@@ -6,42 +6,57 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Material Design 3 Expressive (MD3E) Tonal Surface & Color System */
 :root {
-  --surface-canvas: #F6F8FC;
-  --surface-card: #FFFFFF;
-  --surface-subtle: #EDF1F8;
-  --surface-border: #DCE3EE;
-  --text-primary: #111827;
-  --text-secondary: #4B5563;
-  --accent-primary: #1D4ED8;
-  --accent-container: #DBEAFE;
+  --md-surface: #F4F6FC;
+  --md-surface-lowest: #FFFFFF;
+  --md-surface-low: #F8FAFE;
+  --md-surface-container: #EDF1FA;
+  --md-surface-high: #E4EAF6;
+  --md-surface-highest: #DAE2F2;
+  --md-outline: #C8D2E6;
+  --md-outline-variant: #DCE3F0;
+  --md-on-surface: #111827;
+  --md-on-surface-variant: #4B5565;
 
-  /* High-contrast Material Design 3 Expressive Category Tokens (Light) */
-  --cat-alkali-bg: #FEE2E2;
+  --md-primary: #1E56D9;
+  --md-primary-hover: #1744B2;
+  --md-primary-container: #DBE6FF;
+  --md-on-primary-container: #0B2D7A;
+
+  --md-secondary-container: #E0ECFF;
+  --md-on-secondary-container: #12346E;
+
+  --md-tertiary: #0F766E;
+  --md-tertiary-container: #CCFBF1;
+  --md-on-tertiary-container: #064E49;
+
+  /* Expressive Category Tokens (Light - WCAG AA High Contrast) */
+  --cat-alkali-bg: #FFE2E0;
   --cat-alkali-fg: #991B1B;
-  --cat-alkali-border: #FCA5A5;
+  --cat-alkali-border: #FBB4AF;
 
-  --cat-alkaline-bg: #FFEDD5;
+  --cat-alkaline-bg: #FFECD6;
   --cat-alkaline-fg: #9A3412;
-  --cat-alkaline-border: #FDBA74;
+  --cat-alkaline-border: #FBC892;
 
-  --cat-transition-bg: #E0F2FE;
+  --cat-transition-bg: #DEF2FF;
   --cat-transition-fg: #075985;
-  --cat-transition-border: #7DD3FC;
+  --cat-transition-border: #93D5FB;
 
-  --cat-post-transition-bg: #E0E7FF;
+  --cat-post-transition-bg: #E2E7FF;
   --cat-post-transition-fg: #3730A3;
-  --cat-post-transition-border: #A5B4FC;
+  --cat-post-transition-border: #B2BDFD;
 
-  --cat-metalloid-bg: #CCFBF1;
+  --cat-metalloid-bg: #CFFAF1;
   --cat-metalloid-fg: #115E59;
-  --cat-metalloid-border: #5EEAD4;
+  --cat-metalloid-border: #6EE7D7;
 
   --cat-nonmetal-bg: #DCFCE7;
   --cat-nonmetal-fg: #166534;
   --cat-nonmetal-border: #86EFAC;
 
-  --cat-halogen-bg: #FEF3C7;
+  --cat-halogen-bg: #FEF2C7;
   --cat-halogen-fg: #92400E;
   --cat-halogen-border: #FCD34D;
 
@@ -57,69 +72,85 @@
   --cat-actinide-fg: #9F1239;
   --cat-actinide-border: #FDA4AF;
 
-  --cat-unknown-bg: #F1F5F9;
+  --cat-unknown-bg: #ECF0F6;
   --cat-unknown-fg: #334155;
-  --cat-unknown-border: #CBD5E1;
+  --cat-unknown-border: #C8D1E0;
 }
 
 .dark {
-  --surface-canvas: #0B0F17;
-  --surface-card: #131A26;
-  --surface-subtle: #1A2333;
-  --surface-border: #263247;
-  --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
-  --accent-primary: #60A5FA;
-  --accent-container: #1E3A5F;
+  --md-surface: #0A0E17;
+  --md-surface-lowest: #0F1522;
+  --md-surface-low: #131A29;
+  --md-surface-container: #182032;
+  --md-surface-high: #202A40;
+  --md-surface-highest: #28344E;
+  --md-outline: #384664;
+  --md-outline-variant: #253048;
+  --md-on-surface: #F1F5FC;
+  --md-on-surface-variant: #9AA7BE;
 
-  /* High-contrast Material Design 3 Expressive Category Tokens (Dark) */
-  --cat-alkali-bg: #3A161A;
+  --md-primary: #6FA2FF;
+  --md-primary-hover: #8BB5FF;
+  --md-primary-container: #17356E;
+  --md-on-primary-container: #D8E6FF;
+
+  --md-secondary-container: #1B2C4C;
+  --md-on-secondary-container: #C9DCFF;
+
+  --md-tertiary: #4FD1C5;
+  --md-tertiary-container: #0D3C3A;
+  --md-on-tertiary-container: #B2F5EA;
+
+  /* Expressive Category Tokens (Dark) */
+  --cat-alkali-bg: #3D171B;
   --cat-alkali-fg: #FCA5A5;
   --cat-alkali-border: #7F1D1D;
 
-  --cat-alkaline-bg: #3B1E0D;
+  --cat-alkaline-bg: #3C1F0E;
   --cat-alkaline-fg: #FDBA74;
   --cat-alkaline-border: #7C2D12;
 
-  --cat-transition-bg: #0E293D;
+  --cat-transition-bg: #0E2B42;
   --cat-transition-fg: #7DD3FC;
   --cat-transition-border: #0369A1;
 
-  --cat-post-transition-bg: #1E2144;
-  --cat-post-transition-fg: #A5B4FC;
+  --cat-post-transition-bg: #1E2249;
+  --cat-post-transition-fg: #B2BDFD;
   --cat-post-transition-border: #3730A3;
 
-  --cat-metalloid-bg: #0D2F2D;
+  --cat-metalloid-bg: #0D312F;
   --cat-metalloid-fg: #5EEAD4;
   --cat-metalloid-border: #0F766E;
 
-  --cat-nonmetal-bg: #0E2D1E;
+  --cat-nonmetal-bg: #0F3020;
   --cat-nonmetal-fg: #86EFAC;
   --cat-nonmetal-border: #15803D;
 
-  --cat-halogen-bg: #382809;
+  --cat-halogen-bg: #3A2909;
   --cat-halogen-fg: #FCD34D;
   --cat-halogen-border: #A16207;
 
-  --cat-noble-bg: #2D1842;
+  --cat-noble-bg: #2E1947;
   --cat-noble-fg: #D8B4FE;
   --cat-noble-border: #6B21A8;
 
-  --cat-lanthanide-bg: #3B142C;
+  --cat-lanthanide-bg: #3C152E;
   --cat-lanthanide-fg: #F9A8D4;
   --cat-lanthanide-border: #9D174D;
 
-  --cat-actinide-bg: #3E121E;
+  --cat-actinide-bg: #401320;
   --cat-actinide-fg: #FDA4AF;
   --cat-actinide-border: #9F1239;
 
-  --cat-unknown-bg: #1E293B;
+  --cat-unknown-bg: #1B2435;
   --cat-unknown-fg: #CBD5E1;
   --cat-unknown-border: #475569;
 }
 
 html, body {
   font-family: var(--font-sans);
+  background-color: var(--md-surface);
+  color: var(--md-on-surface);
   overflow-x: hidden;
   max-width: 100vw;
 }
@@ -132,6 +163,31 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+/* MD3 Expressive Surface Utility Classes */
+.md-card {
+  background-color: var(--md-surface-lowest);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 28px;
+}
+
+.md-card-tonal {
+  background-color: var(--md-surface-container);
+  border-radius: 22px;
+}
+
+/* Expressive Spring Transitions */
+.md-spring {
+  transition: transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1),
+              background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+              border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+              color 180ms cubic-bezier(0.2, 0, 0, 1),
+              opacity 180ms ease;
+}
+
+.md-spring:active {
+  transform: scale(0.96);
+}
+
 /* Periodic Table 18-Column Desktop Grid */
 .ptable-grid {
   display: grid;
@@ -139,30 +195,31 @@ html, body {
   gap: 5px;
 }
 
-/* Element Cell Transition */
+/* Element Cell Interaction */
 .element-cell {
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+  transition: transform 180ms cubic-bezier(0.34, 1.4, 0.64, 1),
+              box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
               opacity 160ms ease;
 }
 
 .element-cell:hover {
-  transform: translateY(-2px) scale(1.04);
-  z-index: 10;
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.18);
+  z-index: 12;
+}
+
+.dark .element-cell:hover {
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.55);
 }
 
 .element-cell:active {
-  transform: scale(0.98);
+  transform: scale(0.96);
 }
 
 /* Bohr Model Orbit Keyframes */
 @keyframes bohr-orbit {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .bohr-ring-animated {
@@ -172,6 +229,50 @@ html, body {
 
 .bohr-ring-paused {
   animation-play-state: paused;
+}
+
+/* Discovery Celebration Entrance + Confetti */
+@keyframes celebration-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 4px, 0) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-celebration-enter {
+  animation: celebration-enter 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+@keyframes confetti-burst {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 60px), var(--ty, -90px), 0) rotate(var(--rot, 240deg)) scale(0.4);
+  }
+}
+
+.animate-confetti-piece {
+  animation: confetti-burst 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes quiz-pop {
+  0% { transform: scale(0.985); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-quiz-pop {
+  animation: quiz-pop 240ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 /* Safe Lab Explosion Shake */
@@ -189,11 +290,11 @@ html, body {
   animation: lab-shake 550ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
-/* Range Input MD3E Styling */
+/* Range Input MD3E Expressive Track */
 input[type="range"].md3-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 8px;
+  height: 12px;
   border-radius: 9999px;
   outline: none;
 }
@@ -201,37 +302,41 @@ input[type="range"].md3-slider {
 input[type="range"].md3-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
-  background: var(--accent-primary);
-  border: 3px solid var(--surface-card);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  background: var(--md-primary);
+  border: 3px solid var(--md-surface-lowest);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
   cursor: pointer;
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 input[type="range"].md3-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.16);
 }
 
 input[type="range"].md3-slider::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 9999px;
-  background: var(--accent-primary);
-  border: 3px solid var(--surface-card);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  background: var(--md-primary);
+  border: 3px solid var(--md-surface-lowest);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
   cursor: pointer;
 }
 
 /* Reduced Motion Respect */
 @media (prefers-reduced-motion: reduce) {
   .bohr-ring-animated,
-  .animate-lab-shake {
+  .animate-lab-shake,
+  .animate-celebration-enter,
+  .animate-confetti-piece,
+  .animate-quiz-pop {
     animation: none !important;
   }
-  .element-cell {
+  .element-cell,
+  .md-spring {
     transition: none !important;
   }
 }

@@ -107,8 +107,8 @@ export const PeriodicTable: React.FC<PeriodicTableProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Control Deck Card (MD3E 24px Rounded Container) */}
-      <section className="rounded-[24px] bg-white dark:bg-[#131A26] border border-[#DCE3EE] dark:border-[#263247] p-5 sm:p-6 space-y-5">
+      {/* Control Deck Card (MD3E Expressive Tonal Container) */}
+      <section className="md-card p-5 sm:p-6 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           {/* Search Input */}
           <div className="lg:col-span-5 relative">
@@ -289,7 +289,7 @@ export const PeriodicTable: React.FC<PeriodicTableProps> = ({
       </section>
 
       {/* DESKTOP 18-COLUMN CLASSIC PERIODIC TABLE (Zero horizontal scroll) */}
-      <section className="hidden lg:block rounded-[24px] bg-white dark:bg-[#131A26] border border-[#DCE3EE] dark:border-[#263247] p-4 xl:p-6">
+      <section className="hidden lg:block md-card p-4 xl:p-6">
         {/* Live Hover Readout Strip inside empty center area (Cols 3-12, Rows 1-3) */}
         <div className="ptable-grid relative">
           {/* Center Live Preview Banner (Grid Area: Row 1..3, Col 3..12) */}

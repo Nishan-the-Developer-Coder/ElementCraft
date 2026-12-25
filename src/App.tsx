@@ -14,8 +14,11 @@ import {
   SavedMixture,
   SyncStatus,
   UserProfileData,
+  deleteMixtureFromFirestore,
+  ensureUserProfileDoc,
   loadLocalProfile,
   saveLocalProfile,
+  saveMixtureToFirestore,
   signInWithGoogleFirebase,
   signOutFirebase,
   subscribeAuthChanges,
@@ -26,28 +29,36 @@ import { PeriodicTable } from './components/PeriodicTable';
 import { ElementDrawer } from './components/ElementDrawer';
 import { ChemistryLab } from './components/ChemistryLab';
 import { DiscoveryLog } from './components/DiscoveryLog';
-import { FirebaseSetupModal } from './components/FirebaseSetupModal';
+import { QuizMode } from './components/QuizMode';
+import {
+  CelebrationPayload,
+  DiscoveryCelebration,
+} from './components/DiscoveryCelebration';
+import { LAB_FEATURE_TIERS } from './components/LabFeaturesPanel';
 
-type WorkspaceView = 'table' | 'lab' | 'discoveries';
+type WorkspaceView = 'table' | 'lab' | 'discoveries' | 'quiz';
 
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('table');
   const [profile, setProfile] = useState<UserProfileData>(() => loadLocalProfile());
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('offline');
   const [selectedElement, setSelectedElement] = useState<ElementData | null>(null);
   const [flaskAtoms, setFlaskAtoms] = useState<Record<string, number>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [setupModalOpen, setSetupModalOpen] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<CelebrationPayload | null>(null);
 
   const isDark = profile.preferences.theme === 'dark';
   const toastTimerRef = useRef<number | null>(null);
+  const profileRef = useRef<UserProfileData>(profile);
+  profileRef.current = profile;
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2600);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 3000);
   }, []);
 
   // Sync HTML .dark class and localStorage theme key
@@ -65,44 +76,70 @@ export default function App() {
     }
   }, [isDark, profile.preferences.theme]);
 
-  // Subscribe to Firebase Auth changes when configured
+  // Subscribe to Firebase Auth changes
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
-    subscribeAuthChanges((authUser) => {
+    const unsub = subscribeAuthChanges((authUser) => {
       setUser(authUser);
-      if (!authUser) setSyncStatus('offline');
-    }).then((unsub) => {
-      cleanup = unsub;
+      setAuthReady(true);
+      if (!authUser) {
+        setSyncStatus('offline');
+      }
     });
-    return () => {
-      if (cleanup) cleanup();
-    };
+    return unsub;
   }, []);
 
-  // Subscribe to Firestore real-time profile sync under users/{uid} when signed in
+  // Provision/merge profile doc and subscribe to real-time Cloud Firestore sync
   useEffect(() => {
-    if (!user || user.isGuest) return;
+    if (!authReady || !user || user.isGuest) return;
+    let active = true;
     let cleanup: (() => void) | undefined;
-    subscribeUserFirestore(
-      user.uid,
-      (remoteProfile) => {
-        setProfile(remoteProfile);
-      },
-      setSyncStatus
-    ).then((unsub) => {
-      cleanup = unsub;
-    });
+
+    (async () => {
+      setSyncStatus('syncing');
+      try {
+        const merged = await ensureUserProfileDoc(user, profileRef.current);
+        if (!active) return;
+        setProfile(merged);
+
+        cleanup = subscribeUserFirestore(
+          user.uid,
+          (patch) => {
+            setProfile((prev) => {
+              const next: UserProfileData = {
+                ...prev,
+                ...patch,
+                savedMixtures: prev.savedMixtures,
+              };
+              saveLocalProfile(next);
+              return next;
+            });
+          },
+          (mixtures) => {
+            setProfile((prev) => {
+              const next = { ...prev, savedMixtures: mixtures };
+              saveLocalProfile(next);
+              return next;
+            });
+          },
+          setSyncStatus
+        );
+      } catch {
+        if (active) setSyncStatus('offline');
+      }
+    })();
+
     return () => {
+      active = false;
       if (cleanup) cleanup();
     };
-  }, [user]);
+  }, [authReady, user]);
 
   const persistProfile = useCallback(
     (updater: (prev: UserProfileData) => UserProfileData) => {
       setProfile((prev) => {
         const next = updater(prev);
         if (user && !user.isGuest) {
-          syncProfileToFirestore(user.uid, next, setSyncStatus);
+          void syncProfileToFirestore(user.uid, next, setSyncStatus);
         } else {
           saveLocalProfile(next);
         }
@@ -133,11 +170,26 @@ export default function App() {
   };
 
   const handleToggleFavorite = (atomicNumber: number) => {
+    const el = ELEMENTS_BY_NUMBER[atomicNumber];
     persistProfile((prev) => {
       const exists = prev.favoriteElements.includes(atomicNumber);
       const favoriteElements = exists
         ? prev.favoriteElements.filter((n) => n !== atomicNumber)
         : [...prev.favoriteElements, atomicNumber];
+
+      if (!exists && el && (favoriteElements.length === 10 || favoriteElements.length === 25)) {
+        setCelebration({
+          id: `fav-${favoriteElements.length}-${Date.now()}`,
+          kind: 'milestone',
+          title: `${favoriteElements.length} Favorite Elements Collected!`,
+          subtitle: 'Collector Milestone',
+          badgeText: el.symbol,
+          accentBg: 'var(--md-primary-container)',
+          accentFg: 'var(--md-on-primary-container)',
+          accentBorder: 'var(--md-primary)',
+          detailLine: `Added ${el.name} (#${el.number}) to your personal collection`,
+        });
+      }
       return { ...prev, favoriteElements };
     });
   };
@@ -152,12 +204,31 @@ export default function App() {
 
   const handleDiscoverReaction = useCallback(
     (reaction: ChemicalReaction) => {
+      const prevCount = profileRef.current.discoveredCompounds.length;
+      if (profileRef.current.discoveredCompounds.includes(reaction.id)) return;
+
+      const newCount = prevCount + 1;
+      const unlockedTier = LAB_FEATURE_TIERS.find((t) => t.requiredCount === newCount);
+
       persistProfile((prev) => {
         if (prev.discoveredCompounds.includes(reaction.id)) return prev;
         return {
           ...prev,
           discoveredCompounds: [...prev.discoveredCompounds, reaction.id],
         };
+      });
+
+      setCelebration({
+        id: `disc-${reaction.id}-${Date.now()}`,
+        kind: unlockedTier ? 'unlock' : 'compound',
+        title: reaction.name,
+        subtitle: unlockedTier ? 'Discovery + Lab Upgrade Unlocked!' : 'New Compound Synthesized!',
+        badgeText: reaction.formula.length > 9 ? reaction.formula.split(' ')[0] : reaction.formula,
+        accentBg: 'var(--md-tertiary-container)',
+        accentFg: 'var(--md-on-tertiary-container)',
+        accentBorder: 'var(--md-tertiary)',
+        detailLine: `${newCount}/${REACTIONS.length} compounds discovered · ${reaction.category}`,
+        unlockedFeature: unlockedTier?.title,
       });
     },
     [persistProfile]
@@ -169,18 +240,32 @@ export default function App() {
       id: `mix_${Date.now()}`,
       createdAt: new Date().toISOString(),
     };
-    persistProfile((prev) => ({
-      ...prev,
-      savedMixtures: [entry, ...prev.savedMixtures].slice(0, 30),
-    }));
+    setProfile((prev) => {
+      const next = {
+        ...prev,
+        savedMixtures: [entry, ...prev.savedMixtures].slice(0, 30),
+      };
+      saveLocalProfile(next);
+      return next;
+    });
+    if (user && !user.isGuest) {
+      void saveMixtureToFirestore(user.uid, entry, setSyncStatus);
+    }
     showToast(`Saved mixture "${entry.name}"`);
   };
 
   const handleDeleteMixture = (id: string) => {
-    persistProfile((prev) => ({
-      ...prev,
-      savedMixtures: prev.savedMixtures.filter((m) => m.id !== id),
-    }));
+    setProfile((prev) => {
+      const next = {
+        ...prev,
+        savedMixtures: prev.savedMixtures.filter((m) => m.id !== id),
+      };
+      saveLocalProfile(next);
+      return next;
+    });
+    if (user && !user.isGuest) {
+      void deleteMixtureFromFirestore(user.uid, id, setSyncStatus);
+    }
   };
 
   const handleLoadReactionInLab = (reaction: ChemicalReaction) => {
@@ -189,14 +274,48 @@ export default function App() {
     showToast(`Loaded reactants for ${reaction.name} into the flask`);
   };
 
+  const handleRecordQuizResult = useCallback(
+    (result: { score: number; bestStreak: number; answeredCount: number; correctCount: number }) => {
+      const isNewHigh = result.score > profileRef.current.quizStats.bestScore;
+      persistProfile((prev) => ({
+        ...prev,
+        quizStats: {
+          bestScore: Math.max(prev.quizStats.bestScore, result.score),
+          bestStreak: Math.max(prev.quizStats.bestStreak, result.bestStreak),
+          totalAnswered: prev.quizStats.totalAnswered + result.answeredCount,
+          totalCorrect: prev.quizStats.totalCorrect + result.correctCount,
+        },
+      }));
+
+      if (isNewHigh && result.score > 0) {
+        setCelebration({
+          id: `quiz-best-${Date.now()}`,
+          kind: 'milestone',
+          title: `New Quiz High Score: ${result.score} pts`,
+          subtitle: 'Personal Record!',
+          badgeText: `${result.correctCount}/${result.answeredCount}`,
+          accentBg: 'var(--md-primary-container)',
+          accentFg: 'var(--md-on-primary-container)',
+          accentBorder: 'var(--md-primary)',
+          detailLine: `Best streak this round: ${result.bestStreak}`,
+        });
+      }
+    },
+    [persistProfile]
+  );
+
   const handleGoogleSignIn = async () => {
-    setAuthError(null);
-    const result = await signInWithGoogleFirebase();
-    if (result.needsSetup) {
-      setSetupModalOpen(true);
-    } else if (!result.ok && result.error) {
-      setAuthError(result.error);
-      setSetupModalOpen(true);
+    if (signingIn) return;
+    setSigningIn(true);
+    try {
+      const result = await signInWithGoogleFirebase();
+      if (result.ok) {
+        showToast('Signed in with Google — syncing to Cloud Firestore');
+      } else if (result.error) {
+        showToast(`Sign-in error: ${result.error.slice(0, 90)}`);
+      }
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -204,15 +323,15 @@ export default function App() {
     await signOutFirebase();
     setUser(null);
     setSyncStatus('offline');
-    showToast('Signed out — switched to Guest / Offline Mode');
+    showToast('Signed out — Guest / Offline Mode active');
   };
 
   const discoveredCount = profile.discoveredCompounds.length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8FC] dark:bg-[#0B0F17] text-[#111827] dark:text-[#F1F5F9] overflow-x-hidden">
-      {/* STRICT 3-ZONE TOP BAR CONTRACT */}
-      <header className="sticky top-0 z-40 bg-white/92 dark:bg-[#0F1522]/92 backdrop-blur-md border-b border-[#DCE3EE] dark:border-[#263247]">
+    <div className="min-h-screen flex flex-col bg-[var(--md-surface)] text-[var(--md-on-surface)] overflow-x-hidden">
+      {/* STRICT 3-ZONE TOP BAR CONTRACT (Material Design 3 Expressive) */}
+      <header className="sticky top-0 z-40 bg-[var(--md-surface-lowest)]/92 backdrop-blur-md border-b border-[var(--md-outline-variant)]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-element wordmark */}
           <button
@@ -226,13 +345,14 @@ export default function App() {
           {/* Zone 2: Clean single-line navigation links */}
           <nav
             aria-label="Primary workspace navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-semibold"
+            className="hidden md:flex items-center gap-6 text-sm font-semibold"
           >
             {(
               [
                 { id: 'table', label: 'Periodic Table' },
                 { id: 'lab', label: 'Chemistry Lab' },
                 { id: 'discoveries', label: 'Discovery Log' },
+                { id: 'quiz', label: 'Quiz' },
               ] as const
             ).map((item) => {
               const active = activeView === item.id;
@@ -241,10 +361,10 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveView(item.id)}
-                  className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                  className={`py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                     active
-                      ? 'text-[#1D4ED8] dark:text-sky-400 border-[#1D4ED8] dark:border-sky-400'
-                      : 'text-slate-600 dark:text-slate-300 border-transparent hover:text-slate-900 dark:hover:text-white'
+                      ? 'text-[var(--md-primary)] border-[var(--md-primary)]'
+                      : 'text-[var(--md-on-surface-variant)] border-transparent hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -253,25 +373,38 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 Primary Action (Google Sign-In / Account Sign-Out) */}
+          {/* Zone 3: 1 Primary Action (Firebase Google Sign-In / Account Sign-Out) */}
           <div className="shrink-0">
             {user ? (
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#EDF1F8] dark:bg-[#1A2333] text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title={`Signed in as ${user.displayName}. Click to sign out.`}
+                className="md-spring inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5 text-xs font-semibold bg-[var(--md-surface-container)] text-slate-900 dark:text-white hover:bg-[var(--md-surface-high)] whitespace-nowrap shrink-0 cursor-pointer"
+                title={`Signed in as ${user.email || user.displayName}. Click to sign out.`}
               >
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName}
+                    referrerPolicy="no-referrer"
+                    className="w-6 h-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="w-6 h-6 rounded-full bg-[var(--md-primary)] text-white dark:text-[#0A1938] text-[11px] font-bold flex items-center justify-center">
+                    {user.displayName.charAt(0).toUpperCase()}
+                  </span>
+                )}
                 <span className="max-w-[110px] truncate">{user.displayName}</span>
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5 opacity-70" />
               </button>
             ) : (
               <button
                 type="button"
+                disabled={signingIn}
                 onClick={handleGoogleSignIn}
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="md-spring inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold bg-[#1E56D9] hover:bg-[#1744B2] dark:bg-[#6FA2FF] dark:hover:bg-[#8BB5FF] text-white dark:text-[#0A1938] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Sign in with Google</span>
+                <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
               </button>
             )}
           </div>
@@ -283,12 +416,13 @@ export default function App() {
         {/* Mobile Workspace Navigation Tabs + Utility Strip (Theme & Sync Status) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Mobile-only navigation switcher */}
-          <div className="flex md:hidden items-center gap-1 p-1 rounded-full bg-[#EDF1F8] dark:bg-[#1A2333] self-start">
+          <div className="flex md:hidden items-center gap-1 p-1 rounded-full bg-[var(--md-surface-container)] self-start overflow-x-auto max-w-full">
             {(
               [
                 { id: 'table', label: 'Table' },
                 { id: 'lab', label: 'Lab' },
                 { id: 'discoveries', label: `Log (${discoveredCount})` },
+                { id: 'quiz', label: 'Quiz' },
               ] as const
             ).map((item) => (
               <button
@@ -297,8 +431,8 @@ export default function App() {
                 onClick={() => setActiveView(item.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   activeView === item.id
-                    ? 'bg-white dark:bg-[#0D131F] text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-[var(--md-surface-lowest)] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-[var(--md-on-surface-variant)]'
                 }`}
               >
                 {item.label}
@@ -307,13 +441,15 @@ export default function App() {
           </div>
 
           {/* Contextual Workspace Summary (unboxed clean metadata) */}
-          <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+          <div className="hidden md:flex items-center gap-2 text-xs text-[var(--md-on-surface-variant)]">
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
               {activeView === 'table'
                 ? 'Interactive Periodic Table'
                 : activeView === 'lab'
                   ? 'Virtual Chemistry Lab'
-                  : 'Compound Discovery Log'}
+                  : activeView === 'discoveries'
+                    ? 'Compound Discovery Log'
+                    : 'Chemistry Mastery Quiz'}
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">118 Elements</span>
@@ -321,20 +457,22 @@ export default function App() {
             <span className="font-mono tabular-nums">
               {discoveredCount}/{REACTIONS.length} Discovered
             </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums">
+              {LAB_FEATURE_TIERS.filter((t) => discoveredCount >= t.requiredCount).length}/5 Lab Tools Unlocked
+            </span>
           </div>
 
           {/* Right Utility Controls: Sync Status + Theme Toggle */}
           <div className="flex items-center gap-4 text-xs">
-            <button
-              type="button"
-              onClick={() => !user && setSetupModalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            <span
+              className="inline-flex items-center gap-1.5 text-[var(--md-on-surface-variant)] whitespace-nowrap"
               title={
                 syncStatus === 'synced'
                   ? 'Synced with Cloud Firestore'
                   : syncStatus === 'syncing'
                     ? 'Syncing with Cloud Firestore...'
-                    : 'Guest / Offline Mode (localStorage). Click for Cloud Firestore setup.'
+                    : 'Guest / Offline Mode (localStorage). Sign in with Google to sync across devices.'
               }
             >
               {syncStatus === 'synced' ? (
@@ -349,24 +487,24 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                  <span>Offline · Guest Mode</span>
+                  <CloudOff className="w-3.5 h-3.5" />
+                  <span>Guest · Local</span>
                 </>
               )}
-            </button>
+            </span>
 
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+            <span className="text-[var(--md-outline)]" aria-hidden="true">
               |
             </span>
 
             <button
               type="button"
               onClick={handleToggleTheme}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold bg-white dark:bg-[#131A26] border border-[#DCE3EE] dark:border-[#263247] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+              className="md-spring inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-semibold bg-[var(--md-surface-lowest)] border border-[var(--md-outline-variant)] text-slate-700 dark:text-slate-200 hover:bg-[var(--md-surface-container)] whitespace-nowrap cursor-pointer"
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
             >
               {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-600" />}
-              <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+              <span>{isDark ? 'Light' : 'Dark'}</span>
             </button>
           </div>
         </div>
@@ -378,9 +516,7 @@ export default function App() {
             onTemperatureChange={handleTemperatureChange}
             favoriteElements={profile.favoriteElements}
             onSelectElement={setSelectedElement}
-            onQuickAddToLab={(sym) => {
-              handleAddToLabFromTable(sym);
-            }}
+            onQuickAddToLab={handleAddToLabFromTable}
           />
         )}
 
@@ -413,13 +549,20 @@ export default function App() {
             onLoadReactionInLab={handleLoadReactionInLab}
           />
         )}
+
+        {activeView === 'quiz' && (
+          <QuizMode
+            quizStats={profile.quizStats}
+            onRecordQuizResult={handleRecordQuizResult}
+          />
+        )}
       </main>
 
       {/* Clean Quiet Footer */}
-      <footer className="mt-8 border-t border-[#DCE3EE] dark:border-[#263247] py-5 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="mt-8 border-t border-[var(--md-outline-variant)] py-5 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--md-on-surface-variant)]">
           <span>ElementCraft · Interactive Periodic Table & Virtual Chemistry Lab</span>
-          <span>118 Elements · {REACTIONS.length} Chemical Reactions · Static GitHub Pages & Firebase Ready</span>
+          <span>118 Elements · {REACTIONS.length} Reactions · Quiz Mode & Cloud Sync</span>
         </div>
       </footer>
 
@@ -444,11 +587,16 @@ export default function App() {
         onClose={() => setSelectedElement(null)}
       />
 
-      {/* Firebase Setup Guidance Dialog */}
-      <FirebaseSetupModal
-        open={setupModalOpen}
-        errorMessage={authError}
-        onClose={() => setSetupModalOpen(false)}
+      {/* Celebratory New Discovery / Unlock Notification */}
+      <DiscoveryCelebration
+        celebration={celebration}
+        onDismiss={() => setCelebration(null)}
+        onAction={
+          celebration?.kind === 'compound' || celebration?.kind === 'unlock'
+            ? () => setActiveView('discoveries')
+            : undefined
+        }
+        actionLabel="View Log"
       />
 
       {/* Non-blocking Action Toast */}

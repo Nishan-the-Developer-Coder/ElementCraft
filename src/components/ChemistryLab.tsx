@@ -7,6 +7,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Zap,
@@ -25,6 +26,7 @@ import {
 } from '../data/reactionsData';
 import { SavedMixture } from '../services/firebaseSync';
 import { FlaskCanvas } from './FlaskCanvas';
+import { LAB_FEATURE_TIERS, LabFeaturesPanel } from './LabFeaturesPanel';
 
 interface ChemistryLabProps {
   flaskAtoms: Record<string, number>;
@@ -99,6 +101,14 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
   const [newlyDiscoveredId, setNewlyDiscoveredId] = useState<string | null>(null);
   const [mixtureName, setMixtureName] = useState('');
   const [lastExplosionId, setLastExplosionId] = useState<string | null>(null);
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [pressureAtm, setPressureAtm] = useState(1.0);
+  const [batchMultiplier, setBatchMultiplier] = useState(1);
+
+  const unlockedFeatureCount = useMemo(
+    () => LAB_FEATURE_TIERS.filter((t) => discoveredIds.length >= t.requiredCount).length,
+    [discoveredIds.length]
+  );
 
   const activeEntries = useMemo(
     () => Object.entries(flaskAtoms).filter(([, count]) => count > 0),
@@ -186,6 +196,8 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
     onChangeAtoms({});
     setReagentsUsed({});
     setBurnerTempK(298);
+    setPressureAtm(1.0);
+    setBatchMultiplier(1);
     setCatalystOn(false);
     setSparkActive(false);
     setNewlyDiscoveredId(null);
@@ -220,6 +232,7 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
       name: mixtureName.trim() || defaultLabel,
       atoms: { ...flaskAtoms },
       tempK: burnerTempK,
+      pressureAtm,
       catalystOn,
     });
     setMixtureName('');
@@ -259,10 +272,42 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
   const phInfo = phClassification(phValue);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="space-y-6">
+      {featuresOpen && (
+        <LabFeaturesPanel
+          discoveredCount={discoveredIds.length}
+          flaskAtoms={flaskAtoms}
+          matchedReaction={matchedReaction}
+          candidateReaction={evaluation.reaction || null}
+          burnerTempK={burnerTempK}
+          catalystOn={catalystOn}
+          pressureAtm={pressureAtm}
+          onPressureChange={setPressureAtm}
+          batchMultiplier={batchMultiplier}
+          onBatchMultiplierChange={setBatchMultiplier}
+          onCompleteStoichiometry={(rxn) => {
+            onChangeAtoms({ ...rxn.reactants });
+            setReagentsUsed(rxn.reagentRecipe ? { ...rxn.reagentRecipe } : {});
+            setSparkActive(false);
+          }}
+          onAutoActivate={(rxn) => {
+            if (rxn.minTempK && burnerTempK < rxn.minTempK) {
+              setBurnerTempK(rxn.minTempK);
+            }
+            if (rxn.requiresCatalyst) setCatalystOn(true);
+            if (rxn.requiresSpark) {
+              setSparkActive(true);
+              setSparkPulseId((n) => n + 1);
+            }
+          }}
+          onClose={() => setFeaturesOpen(false)}
+        />
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* LEFT STAGE: Interactive Reaction Vessel & Live Instruments */}
       <section
-        className={`lg:col-span-7 rounded-[24px] bg-white dark:bg-[#131A26] border border-[#DCE3EE] dark:border-[#263247] p-5 sm:p-6 space-y-5 ${
+        className={`lg:col-span-7 md-card p-5 sm:p-6 space-y-5 ${
           shaking ? 'animate-lab-shake' : ''
         }`}
       >
@@ -271,31 +316,47 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Virtual Reaction Vessel
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Drag elements or reagents into the flask, or click from the tray · {discoveredIds.length}/{REACTIONS.length} compounds discovered
+            <p className="text-xs text-[var(--md-on-surface-variant)]">
+              Drag elements or reagents into the flask · {discoveredIds.length}/{REACTIONS.length} discovered
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {/* Small icon tab button for Advanced Lab Features */}
+            <button
+              type="button"
+              onClick={() => setFeaturesOpen((o) => !o)}
+              className={`md-spring inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                featuresOpen
+                  ? 'bg-[var(--md-primary)] text-white dark:text-[#0A1938] border-[var(--md-primary)]'
+                  : 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] border-transparent hover:brightness-95'
+              }`}
+              title="Toggle Advanced Lab Features (unlocks up to 10 discovered compounds)"
+              aria-expanded={featuresOpen}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="font-mono tabular-nums">{unlockedFeatureCount}/5</span>
+            </button>
+
             <button
               type="button"
               onClick={onToggleSkipExplosionShake}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+              className={`md-spring rounded-full px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
                 skipExplosionShake
                   ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
-                  : 'bg-[#F6F8FC] dark:bg-[#0D131F] text-slate-600 dark:text-slate-300 border-[#DCE3EE] dark:border-[#263247]'
+                  : 'bg-[var(--md-surface-low)] text-slate-600 dark:text-slate-300 border-[var(--md-outline-variant)]'
               }`}
               title="Toggle screen shake effect during volatile lab reactions"
             >
-              {skipExplosionShake ? 'Shake FX: Off' : 'Shake FX: On'}
+              {skipExplosionShake ? 'Shake: Off' : 'Shake: On'}
             </button>
             <button
               type="button"
               onClick={resetFlask}
               disabled={totalAtoms === 0 && burnerTempK === 298 && !catalystOn}
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-[#EDF1F8] dark:bg-[#1A2333] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors whitespace-nowrap cursor-pointer"
+              className="md-spring inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-[var(--md-surface-container)] text-slate-700 dark:text-slate-200 hover:bg-[var(--md-surface-high)] disabled:opacity-40 transition-colors whitespace-nowrap cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Flask</span>
+              <span>Reset</span>
             </button>
           </div>
         </div>
@@ -737,6 +798,7 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
                         onChangeAtoms({ ...mix.atoms });
                         setReagentsUsed({});
                         setBurnerTempK(mix.tempK);
+                        setPressureAtm(mix.pressureAtm ?? 1);
                         setCatalystOn(mix.catalystOn);
                         setSparkActive(false);
                       }}
@@ -749,7 +811,7 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
                         {Object.entries(mix.atoms)
                           .map(([s, c]) => `${s}${c > 1 ? c : ''}`)
                           .join(' + ')}{' '}
-                        · {mix.tempK} K{mix.catalystOn ? ' · Catalyst' : ''}
+                        · {mix.tempK} K · {(mix.pressureAtm ?? 1).toFixed(1)} atm{mix.catalystOn ? ' · Cat' : ''}
                       </p>
                     </button>
                     <button
@@ -767,6 +829,7 @@ export const ChemistryLab: React.FC<ChemistryLabProps> = ({
           )}
         </section>
       </aside>
+      </div>
     </div>
   );
 };

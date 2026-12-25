@@ -48,7 +48,7 @@ export const DiscoveryLog: React.FC<DiscoveryLogProps> = ({
   return (
     <div className="space-y-6">
       {/* Progress & Filter Header Card */}
-      <section className="rounded-[24px] bg-white dark:bg-[#131A26] border border-[#DCE3EE] dark:border-[#263247] p-5 sm:p-6 space-y-5">
+      <section className="md-card p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">

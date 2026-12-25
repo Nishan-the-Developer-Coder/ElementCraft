@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's ElementCraft profile, discovered compounds, favorites, quiz stats, and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "discoveredCompounds": {
+          "type": "array",
+          "description": "Bounded list of discovered reaction IDs (max 120)."
+        },
+        "favoriteElements": {
+          "type": "array",
+          "description": "Bounded list of favorite atomic numbers (max 118)."
+        },
+        "theme": {
+          "type": "string",
+          "description": "UI color scheme preference.",
+          "enum": ["light", "dark"]
+        },
+        "temperatureK": {
+          "type": "number",
+          "description": "Preferred global Periodic Table temperature in Kelvin (0-6000)."
+        },
+        "skipExplosionShake": {
+          "type": "boolean",
+          "description": "Whether to disable screen shake during explosive reactions."
+        },
+        "quizBestScore": {
+          "type": "number",
+          "description": "Highest quiz score achieved."
+        },
+        "quizBestStreak": {
+          "type": "number",
+          "description": "Longest consecutive correct answer streak."
+        },
+        "quizTotalAnswered": {
+          "type": "number",
+          "description": "Cumulative quiz questions answered."
+        },
+        "quizTotalCorrect": {
+          "type": "number",
+          "description": "Cumulative quiz questions answered correctly."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "discoveredCompounds",
+        "favoriteElements",
+        "theme",
+        "temperatureK",
+        "skipExplosionShake",
+        "quizBestScore",
+        "quizBestStreak",
+        "quizTotalAnswered",
+        "quizTotalCorrect",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedMixture": {
+      "title": "SavedMixture",
+      "description": "A user-saved custom virtual chemistry lab mixture.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier for the saved mixture.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the mixture owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "User-given name for the mixture.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "atoms": {
+          "type": "object",
+          "description": "Map of element symbol to atom count (max 20 entries)."
+        },
+        "tempK": {
+          "type": "number",
+          "description": "Saved Bunsen burner temperature in Kelvin (298-3000)."
+        },
+        "pressureAtm": {
+          "type": "number",
+          "description": "Saved reaction chamber pressure in atmospheres (0.5-10)."
+        },
+        "catalystOn": {
+          "type": "boolean",
+          "description": "Whether the catalyst toggle was active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when mixture was saved."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "atoms",
+        "tempK",
+        "pressureAtm",
+        "catalystOn",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private per-user ElementCraft profile storing discovered compounds, favorites, quiz progress, and UI/lab preferences. No PII (email/phone) is stored here."
+    },
+    "/users/{userId}/savedMixtures/{mixtureId}": {
+      "schema": {
+        "$ref": "#/entities/SavedMixture"
+      },
+      "description": "Subcollection of custom chemistry lab mixtures owned exclusively by {userId}."
+    }
+  }
+}
