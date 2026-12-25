@@ -1,0 +1,6 @@
+{
+  "name": "ElementCraft: Interactive Periodic Table & Virtual Chemistry Lab",
+  "description": "Explore all 118 chemical elements with real-time phase transitions and animated Bohr models, mix atoms in a virtual chemistry lab with 65+ realistic reactions, and sync discoveries across devices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

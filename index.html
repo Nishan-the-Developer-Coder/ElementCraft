@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ElementCraft: Interactive Periodic Table & Virtual Chemistry Lab</title>
+    <meta
+      name="description"
+      content="Explore all 118 chemical elements with real-time phase transitions and animated Bohr models, mix atoms in a virtual chemistry lab with 65+ realistic reactions, and sync discoveries across devices."
+    />
+    <meta property="og:title" content="ElementCraft: Interactive Periodic Table & Virtual Chemistry Lab" />
+    <meta
+      property="og:description"
+      content="Explore all 118 chemical elements with real-time phase transitions and animated Bohr models, mix atoms in a virtual chemistry lab with 65+ realistic reactions, and sync discoveries across devices."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('elementcraft_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6F8FC] text-[#111827] dark:bg-[#0B0F17] dark:text-[#F1F5F9] antialiased selection:bg-[#2563EB]/20 selection:text-[#1D4ED8] dark:selection:bg-[#38BDF8]/25 dark:selection:text-[#E0F2FE] overflow-x-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
